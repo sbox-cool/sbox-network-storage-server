@@ -22,6 +22,16 @@ updates:
       # Tomlyn 1.x+ replaced the Toml/TomlTable API the config loader uses; port deliberately, not via a bump.
       - dependency-name: "Tomlyn"
         update-types: ["version-update:semver-major"]
+      # The server stays on the .NET 10 LTS line (global.json, aspnet:10.0 runtime image). Moving to a new
+      # .NET major is a deliberate port with a compat run, not a grouped Dependabot bump.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Data.Sqlite*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
