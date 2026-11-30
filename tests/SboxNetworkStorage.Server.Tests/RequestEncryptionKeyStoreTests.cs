@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using Microsoft.Extensions.Logging;
 using SboxNetworkStorage.Infrastructure.NetworkStorage;
@@ -6,19 +5,17 @@ using SboxNetworkStorage.Infrastructure.NetworkStorage;
 namespace SboxNetworkStorage.Server.Tests;
 
 /// <summary>
-/// Keyring file reload when the keys file goes missing: the last good snapshot keeps serving, one warning is logged
-/// per missing transition, and a store with no snapshot fails closed. Time is injected, so no test waits for the
-/// five-second check interval.
+/// Keyring file reload: every <c>Current()</c> sees the file as it is now (a rotation by another process is visible
+/// to the next caller), the last good snapshot keeps serving when the file goes missing with one warning per
+/// missing transition, and a store with no snapshot fails closed.
 /// </summary>
 public sealed class RequestEncryptionKeyStoreTests : IDisposable
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(5);
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "sbox-ns-keystore-" + Guid.NewGuid().ToString("N"));
     private readonly string _keysPath;
     private readonly WarningCountingLogger _logger = new();
-    private long _ticks;
 
     public RequestEncryptionKeyStoreTests()
     {
@@ -29,10 +26,23 @@ public sealed class RequestEncryptionKeyStoreTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private RequestEncryptionKeyStore NewStore() => new(_keysPath, _logger, CheckInterval, () => _ticks);
+    private RequestEncryptionKeyStore NewStore() => new(_keysPath, _logger);
 
-    /// <summary>Moves the injected clock past the check interval so the next <c>Current()</c> re-checks the file.</summary>
-    private void PastCheckInterval() => _ticks += Stopwatch.Frequency * 6;
+    [Fact]
+    public void Rotation_by_another_process_is_seen_on_the_next_call()
+    {
+        var store = NewStore();
+        var before = store.Current();
+
+        // Move the loaded write time into the past so the rotation's write is distinguishable on coarse file clocks.
+        File.SetLastWriteTimeUtc(_keysPath, DateTime.UtcNow.AddMinutes(-1));
+        store.Current();
+        RequestEncryptionKeyring.Rotate(_keysPath, Now, graceSeconds: 0);
+
+        var after = store.Current();
+        Assert.NotEqual(before.Current.KeyId, after.Current.KeyId);
+        Assert.Null(after.FindPrivate(before.Current.KeyId, Now));
+    }
 
     [Fact]
     public void Missing_file_keeps_the_last_good_snapshot()
@@ -41,7 +51,6 @@ public sealed class RequestEncryptionKeyStoreTests : IDisposable
         var loaded = store.Current();
 
         File.Delete(_keysPath);
-        PastCheckInterval();
 
         Assert.Same(loaded, store.Current());
         Assert.Equal(1, _logger.Warnings);
@@ -57,7 +66,6 @@ public sealed class RequestEncryptionKeyStoreTests : IDisposable
         File.Delete(_keysPath);
         for (var check = 0; check < 3; check++)
         {
-            PastCheckInterval();
             store.Current();
         }
 
@@ -65,11 +73,9 @@ public sealed class RequestEncryptionKeyStoreTests : IDisposable
 
         // Restored, then removed again: a new transition, so one more warning.
         File.WriteAllBytes(_keysPath, backup);
-        PastCheckInterval();
         store.Current();
 
         File.Delete(_keysPath);
-        PastCheckInterval();
         store.Current();
 
         Assert.Equal(2, _logger.Warnings);
