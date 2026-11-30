@@ -179,8 +179,8 @@ static class E2E
 		// 5. What the server saw.
 		if (server.Cli is not null)
 		{
-			var requests = await server.Cli.RunAsync(["dev", "logs_requests"], stdin: new JsonObject { ["projectId"] = server.ProjectId, ["limit"] = 200 }.ToJsonString());
-			File.WriteAllText(Path.Combine(o.Out, "server-requests.json"), requests.Stdout);
+			var requests = await RequestLogAsync(server.Cli, server.ProjectId);
+			File.WriteAllText(Path.Combine(o.Out, "server-requests.json"), requests?.Stdout ?? "");
 			var version = lib?.Version;
 			// Client versions are batched about once a minute (docs/game-client.md), so poll.
 			Proc.Result clients = new(1, "", "");
@@ -443,6 +443,17 @@ static class E2E
 	{
 		for (var i = 0; i < 120 && !await Http.OkAsync($"{url}/health"); i++) await Task.Delay(500);
 		if (!await Http.OkAsync($"{url}/health")) throw new InvalidOperationException($"sbox-ns did not answer /health; see {log}");
+	}
+
+	/// <summary>
+	/// Request log for the project (<c>dev logs_requests</c>), or null when the CLI has no dev tools. sbox-ns 0.4.0 has
+	/// none: it exits on the unknown command without reading stdin, so writing the JSON races the exit and can fail with
+	/// "The pipe is being closed." Only call the tool when the CLI's help lists it.
+	/// </summary>
+	static async Task<Proc.Result?> RequestLogAsync(NsCli cli, string projectId)
+	{
+		if (!(await cli.RunAsync(["--help"])).Stdout.Contains("  dev <tool>", StringComparison.Ordinal)) return null;
+		return await cli.RunAsync(["dev", "logs_requests"], stdin: new JsonObject { ["projectId"] = projectId, ["limit"] = 200 }.ToJsonString());
 	}
 
 	/// <summary>
@@ -752,8 +763,8 @@ static class E2E
 				ev.Observe($"{target}.encryption-409-rows", "not exercised: an attached server's request log is not reachable from here");
 			else
 			{
-				var refused = await server.Cli!.RunAsync(["dev", "logs_requests"], stdin: new JsonObject { ["projectId"] = server.ProjectId, ["limit"] = 200 }.ToJsonString());
-				ev.Observe($"{target}.encryption-409-rows", Regex.Matches(refused.Stdout, "\"status\":\\s*409").Count.ToString());
+				var refused = await RequestLogAsync(server.Cli!, server.ProjectId);
+				ev.Observe($"{target}.encryption-409-rows", refused is null ? "not exercised: this sbox-ns has no dev request-log tool" : Regex.Matches(refused.Stdout, "\"status\":\\s*409").Count.ToString());
 			}
 		}
 	}
