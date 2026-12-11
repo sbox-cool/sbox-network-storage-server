@@ -13,7 +13,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.14" />
     <PackageReference Include="AWSSDK.S3" Version="4.1.3" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="NetworkStorage/Modules/Catalog/*.yml" LogicalName="SboxNetworkStorage.Infrastructure.Modules.%(Filename)%(Extension)" />
