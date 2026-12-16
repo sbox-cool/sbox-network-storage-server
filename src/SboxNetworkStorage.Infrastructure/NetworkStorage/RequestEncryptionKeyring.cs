@@ -1,7 +1,6 @@
 using System;
 using System.Buffers.Text;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -272,48 +271,33 @@ public sealed record RequestEncryptionKeyInfo(
     JsonObject PublicKeyJwk);
 
 /// <summary>
-/// Shared, thread-safe view of the keyring file. <see cref="Current"/> returns a cached snapshot and reloads it when
-/// the file's write time changes, checking at most every five seconds. A failed reload of a readable-but-busy file
-/// keeps the last good snapshot; invalid content throws.
+/// Shared, thread-safe view of the keyring file. <see cref="Current"/> returns the cached snapshot after checking the
+/// file's write time on every call, so a rotation made by another process (the <c>security rotate-key</c> CLI) is
+/// seen by the next security config build and the next envelope gate alike. A failed reload of a readable-but-busy
+/// file keeps the last good snapshot; invalid content throws.
 /// </summary>
 public sealed class RequestEncryptionKeyStore
 {
-    /// <summary>How often <see cref="Current"/> checks the file for a change. Tests inject a shorter or fake interval.</summary>
-    public static readonly TimeSpan DefaultCheckInterval = TimeSpan.FromSeconds(5);
-
-    private readonly long _checkIntervalTicks;
-    private readonly Func<long> _timestamp;
-
     private readonly Lock _gate = new();
     private RequestEncryptionKeyring? _snapshot;
     private DateTime _snapshotWriteTimeUtc;
-    private long _nextCheckTicks;
     private readonly ILogger<RequestEncryptionKeyStore>? _logger;
     private bool _missingReported;
 
-    public RequestEncryptionKeyStore(string path, ILogger<RequestEncryptionKeyStore>? logger = null,
-        TimeSpan? checkInterval = null, Func<long>? timestamp = null)
+    public RequestEncryptionKeyStore(string path, ILogger<RequestEncryptionKeyStore>? logger = null)
     {
         Path = path;
         _logger = logger;
-        _checkIntervalTicks = (long)((checkInterval ?? DefaultCheckInterval).TotalSeconds * Stopwatch.Frequency);
-        _timestamp = timestamp ?? (() => Stopwatch.GetTimestamp());
     }
 
     public string Path { get; }
 
-    /// <summary>The cached snapshot, reloaded when the file changed (checked at most every five seconds).</summary>
+    /// <summary>The snapshot for the keys file as it is now; reloaded when the file's write time changed.</summary>
     public RequestEncryptionKeyring Current()
     {
         lock (_gate)
         {
-            var now = _timestamp();
-            if (_snapshot is null || now >= _nextCheckTicks)
-            {
-                _nextCheckTicks = now + _checkIntervalTicks;
-                RefreshIfChanged();
-            }
-
+            RefreshIfChanged();
             return _snapshot!;
         }
     }
@@ -327,7 +311,6 @@ public sealed class RequestEncryptionKeyStore
             var snapshot = RequestEncryptionKeyring.Load(Path);
             _snapshot = snapshot;
             _snapshotWriteTimeUtc = writeTime;
-            _nextCheckTicks = _timestamp() + _checkIntervalTicks;
             return snapshot;
         }
     }
@@ -356,7 +339,7 @@ public sealed class RequestEncryptionKeyStore
         }
         catch (IOException) when (_snapshot is not null)
         {
-            // A rotation may hold the file for a moment; keep the last good snapshot and retry at the next check.
+            // A rotation may hold the file for a moment; keep the last good snapshot and retry on the next call.
             return;
         }
 
