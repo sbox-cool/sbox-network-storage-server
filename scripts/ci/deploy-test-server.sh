@@ -146,6 +146,8 @@ if [ ! -f "$demo_config/server.toml" ]; then
     "$bin" setup --non-interactive --database sqlite --listen "127.0.0.1:8081" --public-url "http://127.0.0.1:8081" "${demo_dirs[@]}"
     "$bin" config set adminpanel.demo_read_only true "${demo_dirs[@]}"
 fi
+# Visitors cannot update it, and this build number would always look out of date.
+"$bin" config set updates.check false "${demo_dirs[@]}"
 chown -R "root:$user" "$demo_config"
 chmod -R u=rwX,g=rX,o= "$demo_config"
 chown -R "$user:$user" "$demo_data"
