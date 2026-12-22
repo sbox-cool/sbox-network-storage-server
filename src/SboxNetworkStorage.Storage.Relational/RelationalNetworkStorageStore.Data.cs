@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using C = SboxNetworkStorage.Storage.Relational.StoreColumns;
@@ -266,23 +267,34 @@ public abstract partial class RelationalNetworkStorageStore
 
         await using var lease = await LeaseAsync(ct);
         var connection = lease.Connection;
-        await ExecuteAsync(connection, _sql.IncrementUsageMonthly, ct,
+        // The counters must move together: autocommitted statements would keep the monthly row when a later one
+        // fails, and the tracker requeues the whole delta. Inside a caller's transaction, the caller commits.
+        await using var owned = lease.Transaction is null ? await connection.BeginTransactionAsync(ct) : null;
+        var transaction = lease.Transaction ?? owned;
+        await ExecuteWithinAsync(connection, transaction, _sql.IncrementUsageMonthly, ct,
             Text("project_id", projectId), Text("month", month),
             Int64("requests", delta.Requests), Int64("reads", delta.Reads), Int64("writes", delta.Writes),
             Int64("endpoint_calls", delta.EndpointCalls), Int64("bytes_in", delta.BytesIn), Int64("bytes_out", delta.BytesOut),
             Int64("errors", delta.Errors), Int64("duration_ms_sum", delta.DurationMsSum), Int64("duration_samples", delta.DurationSamples),
             Int64("compute_units", delta.ComputeUnits), Int64("storage_delta_bytes", delta.StorageDeltaBytes));
-        await ExecuteAsync(connection, _sql.IncrementUsageDaily, ct,
+        await ExecuteWithinAsync(connection, transaction, _sql.IncrementUsageDaily, ct,
             Text("project_id", projectId), Text("month", month), Text("day", day),
             Int64("requests", delta.Requests), Int64("bytes_in", delta.BytesIn), Int64("bytes_out", delta.BytesOut),
             Int64("errors", delta.Errors), Int64("compute_units", delta.ComputeUnits));
         if (!string.IsNullOrEmpty(endpointSlug))
         {
-            await ExecuteAsync(connection, _sql.IncrementUsageEndpoint, ct,
+            await ExecuteWithinAsync(connection, transaction, _sql.IncrementUsageEndpoint, ct,
                 Text("project_id", projectId), Text("month", month), Text("endpoint_slug", endpointSlug),
                 Int64("calls", delta.EndpointCalls), Int64("errors", delta.Errors),
                 Int64("duration_ms_sum", delta.DurationMsSum), Int64("compute_units", delta.ComputeUnits));
         }
+        if (owned is not null) await owned.CommitAsync(ct);
+    }
+
+    private static async Task ExecuteWithinAsync(DbConnection connection, DbTransaction? transaction, string sql, CancellationToken ct, params Arg[] args)
+    {
+        await using var command = Command(connection, sql, args, transaction);
+        await command.ExecuteNonQueryAsync(ct);
     }
 
     public Task<JsonElement?> ReadProjectUsageMonthlyAsync(string projectId, string month, CancellationToken ct)
