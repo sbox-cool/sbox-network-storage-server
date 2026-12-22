@@ -44,7 +44,9 @@ dirs=(--config-dir "$config_dir" --data-dir "$data_dir")
 baseline_projects=/root/baseline-projects.txt
 baseline_version=/root/baseline-version
 
-stage="$(mktemp -d)"
+# On disk: /tmp is a RAM-backed tmpfs on Debian 13, and this 512 MB box cannot hold an unpacked build there.
+stage="$(mktemp -d -p /var/tmp)"
+df -h /tmp /var/tmp
 trap 'rm -rf "$stage" ${tarball:+"$tarball"}' EXIT
 
 if ! id "$user" >/dev/null 2>&1; then
