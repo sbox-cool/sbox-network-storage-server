@@ -106,7 +106,8 @@ def main():
 
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(args.cert, args.key)
-    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    # Loopback only: GitHub's runners may have their own proxy on 127.0.0.2:443, which a wildcard bind conflicts with.
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     print(f"release fixture serving {root} on :{args.port}", flush=True)
     server.serve_forever()
