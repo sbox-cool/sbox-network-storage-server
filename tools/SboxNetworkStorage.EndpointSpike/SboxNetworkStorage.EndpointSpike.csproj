@@ -14,7 +14,7 @@
   <ItemGroup>
     <!-- Acornima 1.8.0, BSD-3-Clause (nuspec-verified). Parser only; source is never executed. -->
     <PackageReference Include="Acornima" Version="1.8.0" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/SboxNetworkStorage.Application/SboxNetworkStorage.Application.csproj" />
