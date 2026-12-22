@@ -34,7 +34,7 @@ not a gate for PRs or merges; it is reserved for library releases and engine par
 | Server release | The same gate inside `release.yml`, before anything is built or signed | Publishing. Passing libraries go into the signed `release.json` `testedLibraries`. |
 | Server nightly | The same gate on `main` with the newest engine | Nothing; opens or updates a `compat` issue on a regression, a contract failure, or a library that now fails on the released server too (an s&box update broke it). |
 | Library PR | Its own required **Compat gate**: public API diff (held without `compat: breaking-approved`), the PR's library inside s&box against the latest server release, the oldest supported one (the library's `MinServerVersion`) and server `main`, and an **Editor evidence** check for `Code/`/`Editor/` changes that passes when every Compat engine leg is green (no native run and no label needed) | See the library's [docs/compat-gate.md](https://github.com/sbox-cool/sbox-network-storage/blob/main/docs/compat-gate.md). |
-| Library publish | The revision sync tags each published sbox.game revision `r<revision>`; the newest three are picked up by `latest:3` here and by the library's nightly published-revision leg | Nothing on sbox.game itself; a break shows up as a nightly `compat` issue in either repo. |
+| Library publish | Pushing a `vX.Y.Z` tag publishes the GitHub Release. The newest three releases, including the older sbox.game revisions tagged `r<revision>`, are picked up by `latest:3` here; the library's nightly published-revision leg runs the newest | Nothing; a break shows up as a nightly `compat` issue in either repo. |
 
 `main` requires **Compat gate** plus the build, test, smoke and secret-scan checks. Administrators
 can still merge past a red check for an urgent fix; say why in the PR.
@@ -72,9 +72,9 @@ logs/artifacts, both-repo PRs/issues). There are two kinds of evidence:
   GUI ran) and the run URL as evidence. For a source-built engine, name the sbox-public commit.
 - **Native editor run (Steam build), reserved for two checks.** (1) **Library release:** one native
   Windows s&box editor run (Steam-interactive `sbox-dev.exe`, on a non-GH-Actions runner) of the
-  library version being published, recorded as a `pass` row before that version is published to
-  sbox.game / Library Manager. This is where the Setup and Sync Tool windows and other GUI-only
-  surfaces (Library Manager install/update, Play-in-editor panels, media-capture UX) are checked.
+  library version being published, recorded as a `pass` row before that version is
+  released. This is where the Setup and Sync Tool windows and other GUI-only
+  surfaces (Check for Updates, Play-in-editor panels, media-capture UX) are checked.
   (2) **Engine parity:** periodically, and when Facepunch ships a notable engine update, confirm that
   the GH-Actions source-built engine and the live Steam engine give the same e2e results, and record
   it as a matrix row or a note that names both engine identities (the sbox-public commit and the
@@ -114,7 +114,7 @@ for periodic engine parity checks. The rule is about the **surface**, not about 
 change feels.
 
 **GUI surface** means anything the dedicated harness (`tools/sbox-cli-e2e`, `-mcp` dedicated
-server) does not script: the Setup and Sync Tool windows, Library Manager install/update,
+server) does not script: the Setup and Sync Tool windows, Check for Updates,
 Play-in-editor panels and logs, media-capture UX, and any `Editor/` GUI code. A change has GUI
 surface when it alters what those windows show or do, or when its acceptance can only be
 observed through them. GUI-surface changes merge on green engine legs; the native run that checks

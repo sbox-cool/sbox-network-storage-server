@@ -6,7 +6,8 @@ server checks saves, purchases, rewards and combat results against game values y
 One `sbox-ns` binary, SQLite or PostgreSQL, no signup and no mandatory telemetry. Games use the
 existing [Network Storage library](https://github.com/sbox-cool/sbox-network-storage) unchanged.
 
-[Website](https://sboxns.com) · [Docs](docs/README.md) · [Live demo](https://demo.sboxns.com) ·
+**[Download for Windows](https://sboxns.com/download/network-storage-server.cmd)** ·
+[Website](https://sboxns.com) · [Docs](docs/README.md) ·
 [Releases](https://github.com/sbox-cool/sbox-network-storage-server/releases) ·
 [Changelog](CHANGELOG.md)
 
@@ -23,12 +24,17 @@ curl -fsSL https://github.com/sbox-cool/sbox-network-storage-server/releases/lat
   | sudo env SBOX_NS_PROJECT="My Game" SBOX_NS_TUNNEL=1 sh
 ```
 
+On Windows, open the
+[downloaded file](https://sboxns.com/download/network-storage-server.cmd) instead. It installs the server, sets up the same
+kind of address and starts it.
+
 Save the printed project ID, keys and `Configure(...)` line; a new secret key is shown once.
 Signed DNS on your own IP, your own domain, macOS, Windows, Docker and manual installs:
 [self-hosting guide](docs/self-hosting.md).
 
-**2. Point your game at it.** Install
-[Network Storage](https://sbox.game/sboxcool/network-storage) from **Editor > Library Manager**:
+**2. Point your game at it.** Extract the
+[Network Storage library](https://github.com/sbox-cool/sbox-network-storage/releases/latest) zip into your
+game project and restart the editor ([install steps](docs/client-setup.md#install-the-library)):
 
 ```csharp
 NetworkStorage.Configure( projectId, publicKey, "https://<name>.sboxns.com" );

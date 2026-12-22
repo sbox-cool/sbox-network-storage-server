@@ -35,18 +35,21 @@ if ($Baseline -and -not (Test-Path $Baseline)) { throw "baseline binary $Baselin
 $engineCommit = (git -C (Split-Path $Engine -Parent) rev-parse HEAD 2>$null)
 $libraryRepo = 'https://github.com/sbox-cool/sbox-network-storage.git'
 
-# r<revision> tags (sbox.game revisions content-matched to a commit by the library's revision sync)
-# and main, each with the commit it points at, so the same build is never run twice.
+# Library releases and main, each with the commit it points at, so the same build is never run twice.
+# Releases are vX.Y.Z tags from 1.3.0 on, and r<revision> tags for the sbox.game packages before that.
 $tagCommit = @{}
 $mainCommit = $null
-foreach ($line in @(git ls-remote $libraryRepo 'refs/tags/r*' 'refs/heads/main')) {
+foreach ($line in @(git ls-remote $libraryRepo 'refs/tags/r*' 'refs/tags/v*' 'refs/heads/main')) {
   $sha, $name = $line -split "`t"
   if ($name -eq 'refs/heads/main') { $mainCommit = $sha; continue }
   $peeled = $name.EndsWith('^{}')
   $tag = ($name -replace '^refs/tags/', '') -replace '\^\{\}$', ''
-  if ($tag -match '^r\d+$' -and ($peeled -or -not $tagCommit.ContainsKey($tag))) { $tagCommit[$tag] = $sha }
+  $isRelease = $tag -match '^r\d+$' -or ($tag -match '^v(\d+\.\d+\.\d+)$' -and [version]$Matches[1] -ge [version]'1.3.0')
+  if ($isRelease -and ($peeled -or -not $tagCommit.ContainsKey($tag))) { $tagCommit[$tag] = $sha }
 }
-$revisionTags = @($tagCommit.Keys | Sort-Object { [long]$_.Substring(1) } -Descending)
+$versionTags = @($tagCommit.Keys | Where-Object { $_[0] -eq 'v' } | Sort-Object { [version]$_.Substring(1) } -Descending)
+$revisionTags = @($tagCommit.Keys | Where-Object { $_[0] -eq 'r' } | Sort-Object { [long]$_.Substring(1) } -Descending)
+$releaseTags = $versionTags + $revisionTags
 
 function Invoke-E2E([string] $Ref, [string] $Dir, [string[]] $Extra) {
   $runArgs = @('run', 'tools/sbox-cli-e2e/run.cs', '--', '--engine', $Engine, '--targets', 'dedicated',
@@ -79,14 +82,13 @@ function Get-FailureIds($Run) {
   , @($Run.Evidence.failures | ForEach-Object { ([string]$_ -split ':', 2)[0].Trim() })
 }
 
-# latest / latest:N expand to the newest N published revisions.
+# latest / latest:N expand to the newest N library releases.
 $list = foreach ($target in $configured) {
   if ($target.ref -match '^latest(?::(\d+))?$') {
     $count = if ($Matches[1]) { [int]$Matches[1] } else { 1 }
-    $tags = @($revisionTags | Select-Object -First $count)
-    if ($tags.Count -eq 0) { Write-Host "$($target.ref): no r<revision> release of the library yet; library main covers it"; continue }
-    foreach ($tag in $tags) {
-      [pscustomobject]@{ ref = $tag; label = "published $tag"; version = $null; revision = [long]$tag.Substring(1); commit = $tagCommit[$tag] }
+    foreach ($tag in @($releaseTags | Select-Object -First $count)) {
+      $revision = if ($tag[0] -eq 'r') { [long]$tag.Substring(1) } else { $null }
+      [pscustomobject]@{ ref = $tag; label = "published $tag"; version = $null; revision = $revision; commit = $tagCommit[$tag] }
     }
   } else {
     $commit = $null

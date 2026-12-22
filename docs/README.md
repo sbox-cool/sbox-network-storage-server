@@ -49,7 +49,7 @@ The same guides are published at [sboxns.com/docs](https://sboxns.com/docs/), ve
 ## Elsewhere
 
 - [Client library source](https://github.com/sbox-cool/sbox-network-storage) and its
-  [package page](https://sbox.game/sboxcool/network-storage).
+  [releases](https://github.com/sbox-cool/sbox-network-storage/releases).
 - [Network Storage v3 wiki](https://sboxcool.com/wiki/network-storage-v3): YAML source
   authoring, Sync Tool and C# examples. It also documents the managed service; its billing, tiers
   and default hostname do not apply to a self-hosted server.
