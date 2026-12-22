@@ -59,9 +59,9 @@ sealed class Options
 	  --engine <game dir>      s&box game folder with bin/managed/sbox-cli (default $SBOX_GAME, then the
 	                           Steam install on Windows)
 	  --library <source>       main (default), latest (the current sbox.game revision's GitHub release,
-	                           else main), git:<ref>, r<revision> (that revision's release tag), a local
-	                           checkout path, or package (editor installs the published sbox.game
-	                           package through Library Manager)
+	                           else main), git:<ref>, r<revision> (that revision's release tag) or a local
+	                           checkout path. s&box 26.12 removed the library system, so every source is
+	                           copied into the project's Code/NetworkStorage and Editor/NetworkStorage
 	  --targets <list>         editor,dedicated (default). editor needs Windows (sbox-cli launches) unless
 	                           --attach; dedicated works wherever sbox-server runs
 	  --attach                 use an editor you already opened on the fixture printed by the runner
@@ -109,7 +109,6 @@ sealed class Options
 		if (o.ServerUrl is not null && (o.ProjectId is null || o.PublicKey is null || o.SecretKey is null)) { Console.Error.WriteLine("--server-url needs --project, --public-key and --secret-key"); return null; }
 		if (o.ServerBinary is not null && o.ServerUrl is not null) { Console.Error.WriteLine("--server-binary and --server-url are exclusive"); return null; }
 		if (o.ServerBinary is not null && !File.Exists(o.ServerBinary)) { Console.Error.WriteLine($"--server-binary: {o.ServerBinary} does not exist"); return null; }
-		if (o.Library == "package" && !o.Editor) { Console.Error.WriteLine("--library package installs through the editor; add the editor target"); return null; }
 		if (string.IsNullOrEmpty(o.Engine)) o.Engine = Environment.GetEnvironmentVariable("SBOX_GAME") ?? DefaultEngine();
 		o.Engine = Path.GetFullPath(o.Engine);
 		if (string.IsNullOrEmpty(o.Out)) o.Out = Path.Combine(o.Root, "artifacts", "sbox-cli-e2e", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
@@ -131,7 +130,6 @@ sealed class Options
 static class E2E
 {
 	const string LibraryRepo = "https://github.com/sbox-cool/sbox-network-storage.git";
-	const string PackageIdent = "sboxcool.network-storage";
 
 	public static async Task<int> RunAsync(Options o, Evidence ev, List<Process> started)
 	{
@@ -157,17 +155,16 @@ static class E2E
 		var fixture = Path.Combine(work, "compat_probe");
 		Files.CopyDirectory(Path.Combine(o.Root, "tools", "sbox-cli-e2e", "fixture"), fixture);
 		Fixture.WriteConfig(fixture, server);
-		var lib = o.Library == "package" ? null : await InstallLibraryAsync(o, work, fixture, ev);
+		var lib = await InstallLibraryAsync(o, work, fixture);
 		if (info?["capabilities"] is JsonArray capabilities && capabilities.Any(c => c?.GetValue<string>() == "endpoint-js")
-			&& File.Exists(Path.Combine(fixture, "Libraries", PackageIdent, "Editor", "SyncToolScriptFiles.cs")))
+			&& File.Exists(Path.Combine(Library.EditorFolder(fixture), "SyncToolScriptFiles.cs")))
 			Fixture.WriteScriptEndpoints(fixture);
 		var cli = new SboxCli(cliPath, cliDll, fixture, Path.Combine(o.Out, "sbox-cli.log"));
 		Console.WriteLine($"fixture: {Path.Combine(fixture, "compat_probe.sbproj")}");
 
 		// 3. Editor.
 		if (o.Editor) await EditorAsync(o, ev, cli, fixture, server, started, exe);
-		if (o.Library == "package") lib = Library.FromInstalled(Path.Combine(fixture, "Libraries", PackageIdent), "library-manager");
-		if (lib is not null) ev.Identity["library"] = lib.ToJson();
+		ev.Identity["library"] = lib.ToJson();
 
 		// 4. Dedicated server (pushes the fixture definitions itself when the editor did not).
 		if (o.Dedicated)
@@ -181,7 +178,7 @@ static class E2E
 		{
 			var requests = await RequestLogAsync(server.Cli, server.ProjectId);
 			File.WriteAllText(Path.Combine(o.Out, "server-requests.json"), requests?.Stdout ?? "");
-			var version = lib?.Version;
+			var version = lib.Version;
 			// Client versions are batched about once a minute (docs/game-client.md), so poll.
 			Proc.Result clients = new(1, "", "");
 			var seen = await WaitAsync(150, async () =>
@@ -258,9 +255,8 @@ static class E2E
 		return new Server(url, q["projectId"]!.GetValue<string>(), q["publicKey"]!.GetValue<string>(), q["secretKey"]!.GetValue<string>(), ns, commit, serverProcess);
 	}
 
-	static async Task<Library> InstallLibraryAsync(Options o, string work, string fixture, Evidence ev)
+	static async Task<Library> InstallLibraryAsync(Options o, string work, string fixture)
 	{
-		var target = Path.Combine(fixture, "Libraries", PackageIdent);
 		string checkout;
 		string? releaseTag = null;
 		if (Directory.Exists(o.Library))
@@ -281,12 +277,15 @@ static class E2E
 			await Git(work, "clone", "-q", LibraryRepo, checkout);
 			await Git(checkout, "checkout", "-q", reference);
 		}
-		// Copy only what git tracks, like a clean `git clone` install (no obj/, no stale build output).
-		var tracked = (await Proc.RunAsync("git", ["ls-files", "-z"], checkout, TimeSpan.FromSeconds(30))).Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-		if (tracked.Length == 0) Files.CopyDirectory(checkout, target);
+		// Copy only what git tracks, laid out like the library's release zip (tools/package.py there).
+		var tracked = (await Proc.RunAsync("git", ["ls-files", "-z", "--", "Code", "Editor"], checkout, TimeSpan.FromSeconds(30))).Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+		if (tracked.Length == 0) throw new InvalidOperationException($"{checkout} is not a git checkout of the library");
 		foreach (var file in tracked)
 		{
-			var destination = Path.Combine(target, file);
+			if (file.EndsWith(".csproj", StringComparison.Ordinal) || file.Contains("/Properties/", StringComparison.Ordinal)) continue;
+			var destination = file.StartsWith("Code/", StringComparison.Ordinal)
+				? Path.Combine(Library.CodeFolder(fixture), file["Code/".Length..])
+				: Path.Combine(Library.EditorFolder(fixture), file["Editor/".Length..]);
 			Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
 			File.Copy(Path.Combine(checkout, file), destination, overwrite: true);
 		}
@@ -296,7 +295,7 @@ static class E2E
 			var tags = (await Proc.RunAsync("git", ["tag", "--points-at", "HEAD"], checkout, TimeSpan.FromSeconds(10))).Stdout;
 			releaseTag = tags.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault(t => Regex.IsMatch(t, @"^r\d+$"));
 		}
-		var lib = Library.FromInstalled(target, releaseTag is null ? $"git:{sha[..7]}" : $"release:{releaseTag}");
+		var lib = Library.FromInstalled(fixture, releaseTag is null ? $"git:{sha[..7]}" : $"release:{releaseTag}");
 		lib.Commit = sha;
 		if (releaseTag is not null) lib.Revision = long.Parse(releaseTag[1..]);
 		Console.WriteLine($"library {lib.Version} from {lib.Source} ({sha[..7]})");
@@ -322,46 +321,6 @@ static class E2E
 		var status = await WaitForIdleAsync(cli, null, editor: true, o.StartupTimeout);
 		ev.Identity["engine"] = new JsonObject { ["version"] = J.Str(status.Instance, "version"), ["target"] = "editor" };
 		ev.Identity["os"] = RuntimeInformation.OSDescription;
-
-		if (o.Library == "package")
-		{
-			// install_package is an asset installer, not Library Manager's whole-folder library installation.
-			var legacy = await cli.CallAsync("run_csharp", new JsonObject { ["code"] = """
-				await Editor.LibrarySystem.Install("sboxcool.network-storage", 165702);
-				return new { installed = true };
-				""" }, timeout: 600);
-			ev.Step("editor.library-manager-legacy-fixture", legacy);
-			// The legacy dock constructor can throw after its files are installed (#4). Preserve that error,
-			// verify the actual revision on disk, then attempt the update in a separate SDK-only invocation.
-			var marker = Path.Combine(fixture, "Libraries", PackageIdent, ".version");
-			var legacyInstalled = File.Exists(marker) && File.ReadAllText(marker).Trim() == "1.0.165702";
-			var install = await cli.CallAsync("run_csharp", new JsonObject { ["code"] = """
-				var versions = await Package.FetchVersions("sboxcool.network-storage");
-				var latest = versions?.FirstOrDefault() ?? throw new Exception("No Network Storage library revisions are available.");
-				await Editor.LibrarySystem.Install("sboxcool.network-storage", latest.VersionId);
-				return new { ok = true, revision = latest.VersionId };
-				""" }, timeout: 600);
-			ev.Step("editor.library-manager-install", install);
-			ev.Check("editor.library-manager-install", "A", install.Ok && J.Bool(install.Json, "ok"),
-				"Library Manager's library installer downloads the latest whole-folder package", required: true);
-			ev.Check("editor.library-manager-update", "A", legacyInstalled && install.Ok && J.Bool(install.Json, "ok"),
-				"Library Manager's installer replaces legacy revision 165702 with the current revision", required: true);
-			if (!install.Ok) throw new InvalidOperationException($"Library Manager update failed: {install.Text}");
-			// #106: an in-session update leaves the Network Storage menu and toolset unregistered until the editor restarts,
-			// so instance_status never goes idle. Restart once, then wait for the normal startup path.
-			if (!o.Attach)
-			{
-				await cli.CallAsync("instance_console_command", new JsonObject { ["command"] = "quit" });
-				if (started.Count == 0 || (!started[^1].HasExited && !started[^1].WaitForExit(60_000)))
-					throw new InvalidOperationException("the editor did not exit after the library update; refusing to launch a second instance (#106)");
-				started.Add(Proc.Start(Path.Combine(o.Engine, "sbox-dev" + exe), ["-mcp", "-project", project], o.Engine, Path.Combine(o.Out, "sbox-dev.stdout.log")));
-				if (!await WaitAsync(o.StartupTimeout, async () => (await cli.RunAsync(["--list"], 30)).Stdout.Contains("compat_probe")))
-					throw new InvalidOperationException("the editor never came back after the library update restart (#106)");
-			}
-			else
-				throw new InvalidOperationException("Library Manager updated the package. Restart the attached editor, then rerun with --library latest --attach; attached instances are never closed automatically (#106).");
-			status = await WaitForIdleAsync(cli, null, editor: true, o.StartupTimeout);
-		}
 
 		var compiled = J.Bool(status.Editor, "lastCompileSucceeded");
 		ev.Check("editor.compile", "A", compiled, compiled ? "library and fixture compile in the editor" : "compile failed: " + status.Editor?["lastCompileErrors"]?.ToJsonString(), required: true);
@@ -491,7 +450,7 @@ static class E2E
 
 		var burst = await cli.CallAsync("run_csharp", new JsonObject { ["code"] = Scripts.RateLimitBurst }, connect: pid, timeout: 120);
 		ev.Step("dedicated.rate-limit", burst);
-		var required = File.Exists(Path.Combine(o.Out, "work", "compat_probe", "Libraries", PackageIdent, "Code", "Core", "NetworkStorageRateLimit.cs"));
+		var required = File.Exists(Path.Combine(Library.CodeFolder(Path.Combine(o.Out, "work", "compat_probe")), "Core", "NetworkStorageRateLimit.cs"));
 		var first = burst.Json?["first"];
 		var second = burst.Json?["second"];
 		var write = burst.Json?["write"];
@@ -519,7 +478,7 @@ static class E2E
 	/// </summary>
 	static async Task<string?> ConfigureApiRootAsync(Evidence ev, Server server, string fixture, string target)
 	{
-		var lib = Library.FromInstalled(Path.Combine(fixture, "Libraries", PackageIdent), "");
+		var lib = Library.FromInstalled(fixture, "");
 		var info = await Http.GetJsonAsync($"{server.Url}/v3/server-info");
 		var advertised = info?["capabilities"] is JsonArray caps && caps.Any(c => c is JsonValue v && v.TryGetValue<string>(out var s) && s == "api-root");
 		var pin = lib.ConfigureTakesApiRoot && lib.DefaultApiRoot is { Length: > 0 } d && d != "v3" && !advertised;
@@ -635,7 +594,7 @@ static class E2E
 				ev.Check($"{target}.encryption-on-again", "C", Ok(third),
 					$"encryption back on: POST echo succeeds after the library's encrypted retry (got '{(Ok(third) ? "ok" : Code(third))}')", required: libraryMain);
 			}
-            var v2Library = File.Exists(Path.Combine(fixture, "Libraries", "sboxcool.network-storage", "Code", "Endpoints", "NetworkStorageEncryptionV2.cs"));
+            var v2Library = File.Exists(Path.Combine(Library.CodeFolder(fixture), "Endpoints", "NetworkStorageEncryptionV2.cs"));
             if (v2Library && await owner.SupportsV2Async())
             {
                 var selected = await owner.SetEncryptedModeAsync("v2-required");
@@ -790,7 +749,7 @@ static class E2E
 	/// <summary>True when the installed library carries the signing-key follower (sboxcool.network-storage#87).</summary>
 	static bool LibraryFollowsSigningRotation(string fixture)
 	{
-		var root = Path.Combine(fixture, "Libraries", PackageIdent);
+		var root = Library.CodeFolder(fixture);
 		return Directory.Exists(root)
 			&& Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains("ResetSigningKeyTrust", StringComparison.Ordinal));
 	}
@@ -862,17 +821,17 @@ sealed class Library
 	public string? DefaultApiRoot;
 	public bool ConfigureTakesApiRoot;
 
-	public static Library FromInstalled(string folder, string source)
+	public static string CodeFolder(string project) => Path.Combine(project, "Code", "NetworkStorage");
+	public static string EditorFolder(string project) => Path.Combine(project, "Editor", "NetworkStorage");
+
+	public static Library FromInstalled(string project, string source)
 	{
 		var lib = new Library { Source = source };
-		var client = Path.Combine(folder, "Code", "Core", "NetworkStorageClient.cs");
+		var client = Path.Combine(CodeFolder(project), "Core", "NetworkStorageClient.cs");
 		var text = File.Exists(client) ? File.ReadAllText(client) : "";
 		if (Regex.Match(text, "LibraryVersion\\s*=\\s*\"([^\"]+)\"") is { Success: true } m) lib.Version = m.Groups[1].Value;
 		if (Regex.Match(text, @"ApiVersion\s*\{\s*get;\s*private set;\s*\}\s*=\s*""([^""]*)""") is { Success: true } root) lib.DefaultApiRoot = root.Groups[1].Value;
 		lib.ConfigureTakesApiRoot = Regex.IsMatch(text, @"Configure\(\s*string projectId[^)]*\bapiVersion\b");
-		// Library Manager writes .version as 1.0.<revision> on install; only trust it for package installs.
-		var marker = Path.Combine(folder, ".version");
-		if (source == "library-manager" && File.Exists(marker) && Regex.Match(File.ReadAllText(marker), @"^\d+\.\d+\.(\d+)") is { Success: true } r) lib.Revision = long.Parse(r.Groups[1].Value);
 		return lib;
 	}
 
