@@ -8,7 +8,7 @@ currently untested); this page does not repeat it.
 
 Client library source: `github.com/sbox-cool/sbox-network-storage`
 (`Code/Core/NetworkStorageRevisionInit.cs` for the handshake below).
-Library page: `sbox.game/sboxcool/network-storage`. API and library docs:
+Library releases: `github.com/sbox-cool/sbox-network-storage/releases`. API and library docs:
 `sbox.cool/wiki/network-storage-v3`.
 
 ## Base URL rule

@@ -108,11 +108,11 @@ leg certification for this release; it is not a native editor `pass`.
 ## Library releases
 
 The library is released from its own repo; this server records the result. Before a library version
-is published to sbox.game or Library Manager, run that exact version once in a native Windows s&box
+is released, run that exact version once in a native Windows s&box
 editor (Steam-interactive `sbox-dev.exe`, not a GH-Actions runner), following
 [editor-test-plan.md](editor-test-plan.md): sections A and B (install/update, Setup and Sync Tool
 windows) plus every other section the release touches. Record the result as a `pass` row in
-`compat/library-matrix.json` for the server version used, with the library version and `revision` and
+`compat/library-matrix.json` for the server version used, with the library version and
 the engine build from the run, and link the row from the release. The library version is not
 published until that `pass` row exists.
 

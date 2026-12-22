@@ -4,11 +4,24 @@ sbox Network Storage Server speaks the same HTTP API as the managed service at
 [sbox.cool](https://sbox.cool/tools/network-storage). The published s&box
 client library works without changes: you only change its base URL.
 
-- s&box library: <https://sbox.game/sboxcool/network-storage>
+- s&box library: <https://github.com/sbox-cool/sbox-network-storage/releases/latest>
 - Client source: <https://github.com/sbox-cool/sbox-network-storage>
 - API and library docs: <https://sbox.cool/wiki/network-storage-v3>
 
 The client appends the API root itself: released libraries call `/v3/...`, and the library default is planned to change to `/api/...` (counterpart #36, not shipped). The root is configurable. Servers that do not serve `/api` need the root set to `v3` explicitly; the library does not switch roots at runtime. The base URL is just the scheme, host and port of your server, with no path and no trailing slash. See [route root and storage versions](compatibility.md#route-root-and-storage-versions) for the surface rules.
+
+## Install the library
+
+s&box 26.12 removed Library Manager and no longer compiles a project's `Libraries/` folder.
+
+1. Download `network-storage-<version>.zip` from the
+   [latest library release](https://github.com/sbox-cool/sbox-network-storage/releases/latest).
+2. Extract it into your project folder, next to the `.sbproj`. It adds `Code/NetworkStorage/` and
+   `Editor/NetworkStorage/`.
+3. Restart the editor.
+
+Update with **Editor > Network Storage > Check for Updates**. Moving from Library Manager is covered in the
+library's [getting started guide](https://github.com/sbox-cool/sbox-network-storage/blob/main/docs/getting-started.md#install).
 
 ## 1. Find your server URL
 

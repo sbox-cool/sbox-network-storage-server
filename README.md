@@ -27,8 +27,9 @@ Save the printed project ID, keys and `Configure(...)` line; a new secret key is
 Signed DNS on your own IP, your own domain, macOS, Windows, Docker and manual installs:
 [self-hosting guide](docs/self-hosting.md).
 
-**2. Point your game at it.** Install
-[Network Storage](https://sbox.game/sboxcool/network-storage) from **Editor > Library Manager**:
+**2. Point your game at it.** Extract the
+[Network Storage library](https://github.com/sbox-cool/sbox-network-storage/releases/latest) zip into your
+game project and restart the editor ([install steps](docs/client-setup.md#install-the-library)):
 
 ```csharp
 NetworkStorage.Configure( projectId, publicKey, "https://<name>.sboxns.com" );
