@@ -10,9 +10,6 @@ server version/kind/database/commit, OS, per-check results and a draft `tested` 
 # Windows, s&box from Steam, editor + dedicated server, library main, server from this checkout
 dotnet run tools/sbox-cli-e2e/run.cs
 
-# the published sbox.game package (Library Manager install inside the editor)
-dotnet run tools/sbox-cli-e2e/run.cs -- --library package
-
 # an exact published revision, by its GitHub release tag
 dotnet run tools/sbox-cli-e2e/run.cs -- --library r423774
 
@@ -48,16 +45,10 @@ writes are `ci-only`.
    `--server-url` with `--project/--public-key/--secret-key` tests an existing server instead
    (PostgreSQL, or a hosted backend).
 2. Copies [`fixture/`](fixture) (game project `compat_probe` with endpoints, collections and game
-   values as Sync Tool sources) and installs the library into `Libraries/sboxcool.network-storage`
-   from `main`, `git:<ref>`, `r<revision>`, a local checkout (tracked files only, like a clean
-   `git clone`) or, with `--library package`, the published package through
-   `Editor.LibrarySystem.Install`, the same whole-folder installer the Library Manager button uses.
-   The package leg first installs revision 165702 when available, then updates it to the latest
-   revision, restarts the editor (sbox-cool/sbox-network-storage#106: an in-session update leaves the Network Storage menu
-   and toolset unregistered until restart, so the editor never goes idle), and checks compilation.
-   It does not use the unrelated asset-only `install_package` tool.
-   With `--attach`, the runner never closes the user's editor: after updating, it stops with
-   instructions to restart manually and rerun with `--library latest --attach`.
+   values as Sync Tool sources) and installs the library from `main`, `git:<ref>`, `r<revision>` or a
+   local checkout (tracked files only) as project source: its `Code/` into `Code/NetworkStorage` and its
+   `Editor/` into `Editor/NetworkStorage`. s&box 26.12 removed the library system, so nothing in a
+   project's `Libraries/` folder is compiled any more. Older revisions are installed the same way.
 3. **Editor** (Windows launches `sbox-dev -project`; on other systems open the fixture yourself and
    pass `--attach`): waits for the compile, then with the library's `network_storage` toolset
    (`ns_editor_status`, `ns_sync_push` with post-push verification, `ns_auto_test`) or, for older
