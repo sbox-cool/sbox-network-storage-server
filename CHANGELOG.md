@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.15] - 2026-12-23
+
+### Security
+
+- Update Jint, which runs JavaScript and TypeScript endpoints, to 4.18.2. Earlier versions
+  could let an endpoint script reach .NET outside its sandbox
+  ([GHSA-w2w8-h26g-7qx3](https://github.com/sebastienros/jint/security/advisories/GHSA-w2w8-h26g-7qx3)).
+  Update if people you do not fully trust can edit your endpoints.
+- Update YamlDotNet to 18.1.2
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)). The server does not
+  use the affected function.
+
+### Changed
+
+- The dashboard and docs describe the new library install: s&box 26.12 removed library packages, so
+  the library is now a zip on GitHub that goes into the game project.
+- `/v3/server-info` reports library 1.3.0 as the latest version. No library version is newly refused.
+
+### Fixed
+
+- After `sbox-ns security rotate-key`, encrypted requests could fail with `SECURITY_CONFIG_STALE` for
+  up to five seconds. The server now picks up new keys at once.
+- Usage counters could count the same requests twice when a database write failed partway. The
+  monthly, daily and per-endpoint counters are now saved together.
+
 ## [0.5.14] - 2026-11-11
 
 ### Added
