@@ -28,7 +28,7 @@ Signed DNS on your own IP, your own domain, macOS, Windows, Docker and manual in
 [self-hosting guide](docs/self-hosting.md).
 
 **2. Point your game at it.** Install
-[Network Storage](https://sbox.game/sboxcool/network-storage) from **Editor > Library Manager**:
+[Network Storage](https://sbox.game/sboxcool/network-storage) from sbox.game:
 
 ```csharp
 NetworkStorage.Configure( projectId, publicKey, "https://<name>.sboxns.com" );
