@@ -44,7 +44,9 @@ dirs=(--config-dir "$config_dir" --data-dir "$data_dir")
 baseline_projects=/root/baseline-projects.txt
 baseline_version=/root/baseline-version
 
-stage="$(mktemp -d)"
+# On disk: /tmp is a RAM-backed tmpfs on Debian 13, and this 512 MB box cannot hold an unpacked build there.
+stage="$(mktemp -d -p /var/tmp)"
+df -h /tmp /var/tmp
 trap 'rm -rf "$stage" ${tarball:+"$tarball"}' EXIT
 
 if ! id "$user" >/dev/null 2>&1; then
@@ -129,5 +131,45 @@ secret="$(ns key create "$project" --type secret "${dirs[@]}" | parse_key)"
 [ -n "$public" ] && [ -n "$secret" ] || { echo "cannot parse fixture keys" >&2; exit 1; }
 install -m 0600 /dev/null /root/live-fixture.env
 printf 'PROJECT_ID=%s\nPUBLIC_KEY=%s\nSECRET_KEY=%s\n' "$project" "$public" "$secret" > /root/live-fixture.env
+
+# The public read-only demo (docs/admin-panel.md) runs this build as a second service on loopback, behind a
+# sboxns.com tunnel. It has its own folders, which the wipes above never touch, so its address stays the same.
+demo_config=/etc/sbox-ns-demo
+demo_data=/var/lib/sbox-ns-demo
+demo_dirs=(--config-dir "$demo_config" --data-dir "$demo_data")
+demo() { runuser -u "$user" -- env "DOTNET_BUNDLE_EXTRACT_BASE_DIR=$demo_data/.net" "$bin" "$@" "${demo_dirs[@]}"; }
+
+systemctl stop sbox-ns-demo 2>/dev/null || true
+install -d -o root -g "$user" -m 0750 "$demo_config"
+install -d -o "$user" -g "$user" -m 0750 "$demo_data"
+if [ ! -f "$demo_config/server.toml" ]; then
+    "$bin" setup --non-interactive --database sqlite --listen "127.0.0.1:8081" --public-url "http://127.0.0.1:8081" "${demo_dirs[@]}"
+    "$bin" config set adminpanel.demo_read_only true "${demo_dirs[@]}"
+fi
+# Visitors cannot update it, and this build number would always look out of date.
+"$bin" config set updates.check false "${demo_dirs[@]}"
+chown -R "root:$user" "$demo_config"
+chmod -R u=rwX,g=rX,o= "$demo_config"
+chown -R "$user:$user" "$demo_data"
+demo tunnel status | grep -q '^Tunnel: enabled' || demo tunnel enable
+
+sed -e "s#$config_dir#$demo_config#g" -e "s#$data_dir#$demo_data#g" /etc/systemd/system/sbox-ns.service \
+    > /etc/systemd/system/sbox-ns-demo.service
+systemctl daemon-reload
+systemctl enable --now sbox-ns-demo
+
+demo_url="$(demo tunnel status | sed -n 's/^Public URL: //p')"
+for _ in $(seq 1 30); do
+    if curl -fsS -m 5 "$demo_url/health" >/dev/null 2>&1; then break; fi
+    sleep 2
+done
+if ! curl -fsS -m 5 "$demo_url/health"; then
+    echo "demo did not become reachable at $demo_url" >&2
+    journalctl -u sbox-ns-demo --no-pager -n 40 >&2 || true
+    exit 1
+fi
+echo
+echo "demo: $demo_url"
+free -m
 
 curl -fsS -m 5 "http://127.0.0.1:$port/v3/server-info"; echo
