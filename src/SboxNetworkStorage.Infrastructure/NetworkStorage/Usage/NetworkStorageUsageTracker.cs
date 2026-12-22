@@ -121,7 +121,10 @@ public sealed class NetworkStorageUsageTracker(
                 now.ToString("yyyy-MM-dd"),
                 endpointSlug ?? string.Empty);
 
-            if (_buffer.Count >= maxPendingKeys && !_buffer.ContainsKey(key))
+            // Only a new bucket can change the key count, so the threshold checks skip the lock-all Count on
+            // the common path where the bucket already exists.
+            var isNewKey = !_buffer.ContainsKey(key);
+            if (isNewKey && _buffer.Count >= maxPendingKeys)
             {
                 Interlocked.Increment(ref _droppedKeys);
                 return;
@@ -179,7 +182,7 @@ public sealed class NetworkStorageUsageTracker(
 
 
             // Auto-flush when the buffer grows large (legacy MAX_BUFFER_KEYS).
-            if (_buffer.Count >= MaxBufferKeys)
+            if (isNewKey && _buffer.Count >= MaxBufferKeys)
             {
                 _ = FlushAsync(force: false, CancellationToken.None);
             }
