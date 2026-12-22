@@ -5,7 +5,7 @@ namespace SboxNetworkStorage.Server.Updates.ReleaseStatus;
 
 /// <summary>
 /// The <c>release-status.json</c> document (schema 1) that the library repository publishes. The
-/// library and engine sections describe the sbox.game library release, the latest s&amp;box engine
+/// library and engine sections describe the latest library release, the latest s&amp;box engine
 /// release and the library's <c>main</c>. The server section describes this server's own releases.
 /// Every scalar is nullable: a missing or malformed field reads as null, never as a guessed value.
 /// </summary>
@@ -14,7 +14,7 @@ public sealed record ReleaseStatusDocument(DateTimeOffset? GeneratedAt, ReleaseL
 public sealed record ReleaseLibrary(LibraryPublished Published, LibraryMain Main, IReadOnlyList<PendingChange> Pending,
     DateTimeOffset? PendingSince, InstallMain InstallMain);
 
-/// <summary>The release sbox.game serves to game developers.</summary>
+/// <summary>The release game developers install. <c>Revision</c> is set only for the older sbox.game packages.</summary>
 public sealed record LibraryPublished(long? Revision, string? Version, string? Commit, DateTimeOffset? PublishedAt, Uri? Url);
 
 public sealed record LibraryMain(string? Version, string? Commit, DateTimeOffset? CommittedAt, CiStatus Ci);

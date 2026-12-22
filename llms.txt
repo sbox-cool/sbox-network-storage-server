@@ -29,7 +29,7 @@
 
 These references also describe the managed service. Use repository guides for self-hosted installation and operation; managed billing, package tiers and the default API hostname are not self-hosting requirements.
 
-- [Install the s&box library](https://sbox.game/sboxcool/network-storage): Official library package.
+- [Install the s&box library](https://github.com/sbox-cool/sbox-network-storage/releases/latest): Official library release, extracted into the game project.
 - [Client source](https://github.com/sbox-cool/sbox-network-storage): C# client and editor integration source.
 - [Network Storage v3 documentation](https://sboxcool.com/wiki/network-storage-v3): Official documentation index.
 - [Library setup](https://sboxcool.com/wiki/network-storage-v3/getting-started/library-setup): Install and configure the game client.

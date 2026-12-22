@@ -30,6 +30,12 @@
       "minServer": "0.5.0",
       "status": "supported",
       "notes": "Published as sbox.game r427072 from sbox-cool/sbox-network-storage main ddf9b61 (every shipped file matches except *.sbproj, which the publisher rewrites). Adds batched analytics, encrypted requests v2 with signing-key pinning and uniform /api storage routes; the library sends single-event analytics when the server does not report the analytics-batch capability and keeps /v3 as its default root, so it keeps working on servers without these features."
+    },
+    {
+      "version": "1.3.0",
+      "minServer": "0.5.0",
+      "status": "supported",
+      "notes": "First release installed as project source, for s&box 26.12 and newer, which removed library packages. Released on GitHub without a package revision."
     }
   ],
   "deprecated": [],
@@ -527,6 +533,13 @@
       "engine": "0000000", "os": "Microsoft Windows 10.0.26100", "database": ["sqlite"], "result": "ci-only", "date": "2026-10-26",
       "evidence": ["https://github.com/sbox-cool/sbox-network-storage/actions/runs/40286263631", "https://github.com/sbox-cool/sbox-network-storage/pull/105"],
       "notes": "Final unreleased 1.2.1 integration candidate, no package revision assigned, against the verified oldest-supported 0.4.0 release archive. Source-built Facepunch/sbox-public 86f70929f44fc5945a04d9b70f1638531f961a2f, observed build 0000000. All required legacy probes passed. V2 and announced signing rotation are not certified against this old server. No native GUI, two-account RPC or PostgreSQL-in-engine run."
+    },
+    {
+      "server": "0.1.0-dev", "commit": "a0acf7075d24", "kind": "self-hosted",
+      "library": "1.3.0", "librarySource": "git:d3c4ceb89157944006fb10136d79af0d69a66ad3",
+      "engine": "26.12.18", "os": "Microsoft Windows 10.0.26300", "database": ["sqlite"], "result": "pass", "date": "2026-12-22",
+      "evidence": ["https://github.com/sbox-cool/sbox-network-storage/pull/117", "https://github.com/sbox-cool/sbox-network-storage-server/pull/317"],
+      "notes": "Native Steam editor and dedicated server, library installed as project source. tools/sbox-cli-e2e passed for sections A, B, C, D and G. By hand on the same machine: a second local game instance with its own Steam ID made endpoint calls relayed by the host, had a relayed document read refused as ENDPOINT_ONLY, and kept working after becoming the host; the updater's install step replaced the library in a running editor. Not covered: Setup and Sync Tool window clicks, the Check for Updates dialog, two real Steam accounts, s&box token verification, PostgreSQL."
     }
   ]
 }

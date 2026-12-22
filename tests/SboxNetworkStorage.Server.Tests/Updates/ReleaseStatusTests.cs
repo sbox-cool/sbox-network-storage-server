@@ -385,7 +385,7 @@ public sealed class ReleaseStatusTests
 
         var html = await DashboardAsync(factory, service);
 
-        Assert.Contains("sbox.game release", html);
+        Assert.Contains("Latest release", html);
         Assert.Contains("revision 423774", html);
         Assert.Contains("1.2.0", html);
         Assert.Contains("222222", html);
@@ -393,11 +393,11 @@ public sealed class ReleaseStatusTests
         Assert.Contains("#37", html);
         Assert.Contains("Add leaderboards", html);
         Assert.Contains("Oldest merged 2026-05-02", html);
-        Assert.Contains("Wait for the sbox.game release.", html);
+        Assert.Contains("Wait for the next release.", html);
         Assert.Contains("Install from main now.", html);
         Assert.Contains("Download main.zip", html);
         Assert.Contains("Latest s&amp;box release: 26.10.13", html);
-        Assert.Contains("The sbox.game library release is 4 days behind the latest s&amp;box release.", html);
+        Assert.Contains("The latest library release is 4 days behind the latest s&amp;box release.", html);
         Assert.Contains("No changes on main since the latest release.", html);
         Assert.Contains("Feed generated 2026-05-10 12:00 UTC.", html);
         Assert.DoesNotContain("<details class=\"release-more\"", html);
@@ -457,7 +457,7 @@ public sealed class ReleaseStatusTests
 
         var html = await DashboardAsync(factory, service);
 
-        Assert.Contains("No merged changes since the sbox.game release.", html);
+        Assert.Contains("No merged changes since the latest library release.", html);
         Assert.DoesNotContain("Install from main now.", html);
     }
 }

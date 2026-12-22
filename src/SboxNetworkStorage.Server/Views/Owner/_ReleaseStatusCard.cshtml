@@ -67,7 +67,7 @@
                     <h3 id="release-library-title">Library</h3>
                     <dl class="release-facts">
                         <div>
-                            <dt>sbox.game release</dt>
+                            <dt>Latest release</dt>
                             <dd>
                                 @(doc.Library.Published.Version ?? "Version unknown")
                                 @if (doc.Library.Published.Revision is { } revision) { <span class="muted">revision @revision</span> }
@@ -95,7 +95,7 @@
                         <h4>Merged, not yet released</h4>
                         @if (libraryPending.Count == 0)
                         {
-                            <p class="muted">No merged changes since the sbox.game release.</p>
+                            <p class="muted">No merged changes since the latest library release.</p>
                         }
                         else
                         {
@@ -116,7 +116,7 @@
                         <div class="release-install">
                             <h4>Choose a build</h4>
                             <ul>
-                                <li><strong>Wait for the sbox.game release.</strong> Use this for a game people play. The changes above arrive with the next published library release.</li>
+                                <li><strong>Wait for the next release.</strong> Use this for a game people play. The changes above arrive with the next published library release.</li>
                                 <li>
                                     <strong>Install from main now.</strong> This build includes unreleased code. Use it for development and testing only.
                                     @if (doc.Library.InstallMain.DocsUrl is { } docsUrl) { <a href="@docsUrl.AbsoluteUri" target="_blank" rel="noopener">Install steps</a> }
@@ -134,11 +134,11 @@
                         </p>
                         @if (doc.Engine.LibraryBehind == true)
                         {
-                            <p class="notice security" role="status">The sbox.game library release is @(OwnerReleaseStatusCard.BehindText(doc.Engine.DaysBehind)) the latest s&amp;box release.</p>
+                            <p class="notice security" role="status">The latest library release is @(OwnerReleaseStatusCard.BehindText(doc.Engine.DaysBehind)) the latest s&amp;box release.</p>
                         }
                         else if (doc.Engine.LibraryBehind == false)
                         {
-                            <p class="muted">The sbox.game library release matches the latest s&amp;box release.</p>
+                            <p class="muted">The latest library release matches the latest s&amp;box release.</p>
                         }
                     </div>
                 </article>

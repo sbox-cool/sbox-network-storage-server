@@ -19,8 +19,8 @@ issue that records the run, and link it from the row's `evidence`.
 **What needs a native run.** Two checks use a native Windows editor run (Steam-interactive `sbox-dev.exe`)
 on a non-GH-Actions runner. Neither gates a PR or a merge.
 
-1. **Library release.** Before a library version is published to sbox.game / Library Manager, run that
-   version natively. Sections A and B are always included: Library Manager install/update, and the Setup and
+1. **Library release.** Before a library version is released, run that
+   version natively. Sections A and B are always included: install and update, and the Setup and
    Sync Tool windows, which the dedicated harness does not script. Add every other section the release
    touches. Record the `pass` row before the version is published.
 2. **Engine parity.** Periodically, and when Facepunch ships a notable engine update, run the scripted run
@@ -44,9 +44,8 @@ plan stays manual. The same script runs headless in CI, which is how the Compat 
    then `sbox-ns project create "Editor test"` and one public and one
    secret key (see [client-setup.md](client-setup.md)). Repeat the whole plan once with
    `--database postgres`.
-2. Library: replace the project's `Libraries/sboxcool.network-storage` folder with the
-   current `main` of the library repo. Never copy files over an old install. A build
-   older than 1.0.309133 does not start on editor 26.10.
+2. Library: run `python tools/package.py --install <project>` in a checkout of the library repo. It
+   replaces the project's `Code/NetworkStorage` and `Editor/NetworkStorage`. Never copy files over an old install.
 3. Editor **Network Storage > Setup**: project ID, public key, secret key, Base URL.
 4. Write down the five facts below before the first test. A run that is missing
    any of them is **invalid evidence**: it does not count, and no `pass` row may
@@ -55,7 +54,7 @@ plan stays manual. The same script runs headless in CI, which is how the Compat 
 |Fact|Where to read it|`tested` field|
 |---|---|---|
 |s&box engine build, the full string (for example `26.10.02`)|The editor's About dialog, or the `.version` file next to the editor|`engine`|
-|Library version|A library from git: the tag it was built from or, if untagged, `git:<sha>` (`git rev-parse --short HEAD` in the library checkout). A library installed through the editor: the version Library Manager shows, or the `LibraryVersion` constant (`NetworkStorage.LibraryVersion`). Also note the package revision from the library's `.version` (`1.0.<revision>`) when you have it|`library`, `librarySource` (`git:<sha>`, `library-manager` or `release:<tag>`), `revision`|
+|Library version|A library from git: the tag it was built from or, if untagged, `git:<sha>` (`git rev-parse --short HEAD` in the library checkout). A library from a release zip: its tag. Both report the `LibraryVersion` constant (`NetworkStorage.LibraryVersion`)|`library`, `librarySource` (`git:<sha>` or `release:<tag>`)|
 |Server build|`GET /api/server-info` (or `/v3/server-info`): `version`, `kind` (`self-hosted` or `hosted`) and `database`. Hosted runs record `kind: hosted`; for a self-hosted server also record the commit if it is not a release build|`server`, `kind`, `database`, `commit`|
 |Operating system|The machine the editor ran on, e.g. `Windows 11 23H2`|`os`|
 |Result|`pass` only when every box in the sections you ran is ticked on this setup; otherwise `fail`. No native editor run: `ci-only` (Compat engine legs)|`result`|
@@ -101,8 +100,10 @@ operating system and database combination you ran, in the PR or release issue th
 
 ## A. Library install and update
 
-- [ ] Library Manager lists a version of 1.0.309133 or newer and updates a project that
-      has 1.0.165xxx installed, with no `Constructor on type 'SyncToolWindow' not found`.
+- [ ] The release zip extracted into a new project compiles, and **Editor > Network Storage** appears
+      after a restart.
+- [ ] **Check for Updates** in a project with the previous release installs the new one, and the project
+      compiles. `Editor/Network Storage/` is unchanged.
 - [ ] Editor starts with 0 `Error |` lines in `logs/sbox-dev.log`.
 - [ ] Setup window saves and shows **Connected**.
 
